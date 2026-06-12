@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styled from '@emotion/styled';
 import { keyframes } from '@emotion/react';
 import { observer } from 'mobx-react-lite';
@@ -208,11 +208,40 @@ const TouchHint = styled.div`
   }
 `;
 
-const Suggestions = styled.div`
+const InputWrap = styled.div`
+  position: relative;
+  flex: 1;
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 14px 16px;
+`;
+
+const ghostIn = keyframes`
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+    filter: blur(3px);
+  }
+`;
+
+/** Cycling example hint shown inside the bar while it's empty. */
+const Ghost = styled.div`
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 450;
+  color: ${tokens.textTertiary};
+  animation: ${ghostIn} 220ms ${tokens.easeOut};
+
+  em {
+    font-style: normal;
+    color: ${tokens.textSecondary};
+  }
 `;
 
 const SuggestionChip = styled.button`
@@ -243,23 +272,29 @@ const SuggestionChip = styled.button`
   }
 `;
 
-const SUGGESTIONS: { icon: string; q: string }[] = [
-  { icon: 'calculator', q: '18% tip on 86.40' },
-  { icon: 'ruler', q: '5 km to miles' },
-  { icon: 'palette', q: '#ff6b1a' },
-  { icon: 'clock', q: 'time in tokyo' },
-  { icon: 'cloudsun', q: 'weather in london' },
-  { icon: 'dollar', q: '100 usd to eur' },
-  { icon: 'calendar', q: 'days until christmas' },
-  { icon: 'news', q: 'news about ai' },
-  { icon: 'book', q: 'define serendipity' },
-  { icon: 'key', q: 'password 24' },
-  { icon: 'type', q: 'base64 hello world' },
-  { icon: 'dice', q: 'roll 2d20' },
+const EXAMPLES = [
+  '18% tip on 86.40',
+  '5 km to miles',
+  'time in tokyo',
+  'weather in lisbon',
+  '#ff6b1a',
+  'days until christmas',
+  '100 usd to eur',
+  'define serendipity',
+  'news about ai',
+  'password 24',
+  'roll 2d20',
+  'base64 hello world',
 ];
 
 export const Palette = observer(function Palette() {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [exampleIdx, setExampleIdx] = useState(0);
+
+  useEffect(() => {
+    const t = setInterval(() => setExampleIdx((i) => (i + 1) % EXAMPLES.length), 3200);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -335,66 +370,53 @@ export const Palette = observer(function Palette() {
       <Bar>
         <InputRow>
           <Icon name="search" size={19} />
-          <Input
-            ref={inputRef}
-            value={store.query}
-            onChange={(e) => store.setQuery(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="Ask anything — math, units, colors, weather, time…"
-            spellCheck={false}
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            aria-label="Action bar"
-          />
+          <InputWrap>
+            <Input
+              ref={inputRef}
+              value={store.query}
+              onChange={(e) => store.setQuery(e.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder=""
+              spellCheck={false}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              aria-label="Action bar"
+            />
+            {!store.query && (
+              <Ghost key={exampleIdx} aria-hidden>
+                Ask anything — try&nbsp;<em>{EXAMPLES[exampleIdx]}</em>
+              </Ghost>
+            )}
+          </InputWrap>
           {store.asyncPending && <Thinking>thinking</Thinking>}
           <Keycap>{store.query ? 'esc' : '⌘K'}</Keycap>
         </InputRow>
 
-        {showEmptyState && (
+        {showEmptyState && store.history.length > 0 && (
           <Panel>
-            {store.history.length > 0 && (
-              <>
-                <SectionLabel>
-                  Recent
-                  <button onClick={store.clearHistory}>clear</button>
-                </SectionLabel>
-                <List style={{ maxHeight: 150, paddingTop: 0 }}>
-                  {store.history.map((h) => (
-                    <SuggestionChip
-                      key={h.at}
-                      style={{ width: '100%', borderRadius: 10, marginBottom: 2, border: 'none' }}
-                      onClick={() => {
-                        haptics.tap();
-                        store.setQuery(h.query);
-                        inputRef.current?.focus();
-                      }}
-                    >
-                      <Icon name="history" size={13} />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {h.query}
-                      </span>
-                    </SuggestionChip>
-                  ))}
-                </List>
-              </>
-            )}
-            <SectionLabel>Try</SectionLabel>
-            <Suggestions>
-              {SUGGESTIONS.map((sug) => (
+            <SectionLabel>
+              Recent
+              <button onClick={store.clearHistory}>clear</button>
+            </SectionLabel>
+            <List style={{ maxHeight: 190, paddingTop: 0 }}>
+              {store.history.map((h) => (
                 <SuggestionChip
-                  key={sug.q}
+                  key={h.at}
+                  style={{ width: '100%', borderRadius: 10, marginBottom: 2, border: 'none' }}
                   onClick={() => {
                     haptics.tap();
-                    store.setQuery(sug.q);
+                    store.setQuery(h.query);
                     inputRef.current?.focus();
                   }}
                 >
-                  <Icon name={sug.icon} size={13} />
-                  {sug.q}
+                  <Icon name="history" size={13} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {h.query}
+                  </span>
                 </SuggestionChip>
               ))}
-            </Suggestions>
+            </List>
           </Panel>
         )}
 
