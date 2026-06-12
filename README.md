@@ -23,6 +23,14 @@ for the best hit. Press **↵** to copy, **⌘↵** to open.
 | Text tools | `base64 …` · `slugify …` · `morse sos` · `rot13 …` · `sha256 …` · `count …` · case transforms |
 | Number bases | `255 to binary` · `0xff to decimal` · bare numbers get hex/bin/oct/roman facts |
 | Generators | `uuid` · `password 24` · `lorem 40` · `roll 2d20` · `flip a coin` · `pick pizza or sushi` |
+| Practical math | `2x + 5 = 17` · `avg 4 8 15 16` · `mortgage 300k at 6% for 30 years` · `split 184.50 between 5 with 20% tip` · `compare 12 for 8.99 vs 24 for 15.49` · `99 + tax 8.875%` · `42 in words` · `1920x1080` · `5 km + 3 mi` · `coffee at 3pm` · `age 1995-04-12` |
+| Hashes | `md5 / sha1 / sha256 / sha384 / sha512 / crc32 <text>` · `hash <text>` for the whole family |
+| Color tools | `contrast #fff on #ff6b1a` · `mix red and blue` · `darken #ff6b1a 20%` |
+| Timers | `timer 10 min` · `stopwatch` — live widgets with sound + notification |
+| QR codes | `qr https://…` |
+| Cheat sheets | `git undo last commit` · `docker remove all containers` · vim, tmux, bash, regex, markdown, npm |
+| Lookups | `holidays in france` · `zip 90210` · `translate hello to french` · `dns example.com` · `synonyms happy` / `rhymes with orange` |
+| Web search | bangs (`!g`, `!ddg`, `!yt`, `!w`, `!gh`, `!so`), `search dogs with duck`, configurable default engine — ↵ opens the engine when the web result is selected |
 
 Fuzzy + synonym matching surfaces commands from partial queries (`pw` →
 password, `make slug …` → slugify), and web-search fallbacks are always pinned
@@ -37,6 +45,13 @@ to the bottom.
 
 On touch devices the layout adapts (bigger targets, no keycap hints) and
 interactions give haptic feedback via the Vibration API where supported.
+
+Raycast-style pages live inside the palette (back button / Esc to return):
+**Settings** (default search engine, haptics, history), **Calculator** (tape
+calculator with `ans`), and **Scan Image** (in-browser OCR via tesseract.js,
+with one-tap "solve this" actions). There's also voice input via the Web
+Speech API, and the whole app is an installable PWA whose offline answerers
+keep working without a connection.
 
 ## Stack
 

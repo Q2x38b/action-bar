@@ -6,8 +6,15 @@
 const isCoarse =
   typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
+let enabled = true;
+
+/** Toggled from settings. */
+export function setHapticsEnabled(on: boolean) {
+  enabled = on;
+}
+
 function vibrate(pattern: number | number[]) {
-  if (!isCoarse) return;
+  if (!isCoarse || !enabled) return;
   try {
     navigator.vibrate?.(pattern);
   } catch {

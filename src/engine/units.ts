@@ -195,7 +195,16 @@ function tempConvert(v: number, from: 'c' | 'f' | 'k', to: 'c' | 'f' | 'k'): num
 
 const TEMP_LABEL: Record<string, string> = { c: '°C', f: '°F', k: 'K' };
 
-function smartFormat(v: number): string {
+/** Resolve a unit alias to its category candidates (for mixed-unit math). */
+export function resolveUnitAlias(alias: string): { category: string; unitLabel: string; factor: number }[] {
+  return (ALIAS_INDEX.get(alias.toLowerCase()) ?? []).map((r) => ({
+    category: r.cat.name,
+    unitLabel: r.unit.label,
+    factor: r.unit.factor,
+  }));
+}
+
+export function smartFormat(v: number): string {
   if (v === 0) return '0';
   const abs = Math.abs(v);
   if (abs >= 1e15 || abs < 1e-6) return v.toExponential(4);

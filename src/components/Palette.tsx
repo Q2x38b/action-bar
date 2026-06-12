@@ -7,6 +7,7 @@ import { paletteStore as store } from '../store/PaletteStore';
 import { haptics } from '../utils/haptics';
 import { ResultRow } from './ResultRow';
 import { HeroCard } from './HeroCard';
+import { SettingsPage, CalcPage, ScanPage } from './Pages';
 import { Icon } from './icons';
 
 const chipEnter = keyframes`
@@ -274,22 +275,73 @@ const SuggestionChip = styled.button`
 
 const EXAMPLES = [
   '18% tip on 86.40',
-  '5 km to miles',
+  '5 km + 3 mi',
   'time in tokyo',
   'weather in lisbon',
-  '#ff6b1a',
+  '2x + 5 = 17',
+  'timer 10 min',
+  '678 eur in swiss francs',
+  'split 184.50 between 5 with 20% tip',
+  'git undo last commit',
+  'translate hello to french',
+  'contrast #fff on #ff6b1a',
+  'qr https://example.com',
+  'mortgage 300k at 6% for 30 years',
   'days until christmas',
-  '100 usd to eur',
-  'define serendipity',
-  'news about ai',
-  'password 24',
-  'roll 2d20',
-  'base64 hello world',
+  'synonyms happy',
+  '!yt lofi beats',
 ];
+
+const PAGE_TITLES: Record<string, string> = {
+  settings: 'Settings',
+  calc: 'Calculator',
+  scan: 'Scan Image (OCR)',
+};
+
+const BackBtn = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: ${tokens.textSecondary};
+  background: ${tokens.surfaceRaised};
+  border: 1px solid ${tokens.border};
+
+  &:active {
+    transform: scale(0.94);
+  }
+`;
+
+const PageTitle = styled.div`
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+`;
+
+const MicBtn = styled.button<{ listening: boolean }>`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  color: ${(p) => (p.listening ? '#fff' : tokens.textTertiary)};
+  background: ${(p) => (p.listening ? tokens.accent : 'transparent')};
+  transition: background 120ms ease, color 120ms ease;
+
+  &:active {
+    transform: scale(0.94);
+  }
+`;
 
 export const Palette = observer(function Palette() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [exampleIdx, setExampleIdx] = useState(0);
+  const [listening, setListening] = useState(false);
+  const recogRef = useRef<any>(null);
 
   useEffect(() => {
     const t = setInterval(() => setExampleIdx((i) => (i + 1) % EXAMPLES.length), 3200);
@@ -301,18 +353,60 @@ export const Palette = observer(function Palette() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        store.back();
         inputRef.current?.focus();
         inputRef.current?.select();
         return;
       }
-      // any printable key refocuses the bar, Spotlight-style
-      if (document.activeElement !== inputRef.current && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (e.key === 'Escape' && store.page !== 'search') {
+        e.preventDefault();
+        store.back();
+        inputRef.current?.focus();
+        return;
+      }
+      // any printable key refocuses the bar, Spotlight-style (main page only)
+      if (
+        store.page === 'search' &&
+        document.activeElement !== inputRef.current &&
+        e.key.length === 1 &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !(document.activeElement instanceof HTMLInputElement) &&
+        !(document.activeElement instanceof HTMLTextAreaElement)
+      ) {
         inputRef.current?.focus();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  const SpeechRec =
+    typeof window !== 'undefined' ? (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition : null;
+
+  const toggleMic = () => {
+    if (listening) {
+      recogRef.current?.stop();
+      return;
+    }
+    const rec = new SpeechRec();
+    recogRef.current = rec;
+    rec.lang = 'en-US';
+    rec.interimResults = true;
+    rec.onresult = (e: any) => {
+      const transcript = Array.from(e.results)
+        .map((r: any) => r[0].transcript)
+        .join('')
+        .trim();
+      store.setQuery(transcript);
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    setListening(true);
+    haptics.tap();
+    rec.start();
+  };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     switch (e.key) {
@@ -356,6 +450,28 @@ export const Palette = observer(function Palette() {
   const hero = store.selected?.hero ?? (store.selectedIndex === 0 ? store.results[0]?.hero : undefined);
   const showEmptyState = !store.query.trim();
 
+  if (store.page !== 'search') {
+    return (
+      <Wrap>
+        <ChipRow />
+        <Bar>
+          <InputRow>
+            <BackBtn onClick={() => store.back()} aria-label="Back">
+              <Icon name="chevronLeft" size={15} />
+            </BackBtn>
+            <PageTitle>{PAGE_TITLES[store.page]}</PageTitle>
+            <Keycap>esc</Keycap>
+          </InputRow>
+          <Panel>
+            {store.page === 'settings' && <SettingsPage />}
+            {store.page === 'calc' && <CalcPage />}
+            {store.page === 'scan' && <ScanPage />}
+          </Panel>
+        </Bar>
+      </Wrap>
+    );
+  }
+
   return (
     <Wrap>
       <ChipRow>
@@ -390,6 +506,11 @@ export const Palette = observer(function Palette() {
             )}
           </InputWrap>
           {store.asyncPending && <Thinking>thinking</Thinking>}
+          {SpeechRec && (
+            <MicBtn listening={listening} onClick={toggleMic} aria-label="Voice input">
+              <Icon name="mic" size={15} />
+            </MicBtn>
+          )}
           <Keycap>{store.query ? 'esc' : '⌘K'}</Keycap>
         </InputRow>
 

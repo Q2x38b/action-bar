@@ -316,6 +316,52 @@ export function searchDateTime(raw: string): ActionResult[] {
     }
   }
 
+  // age: "age 1995-04-12", "age 12 april 1995", "how old is someone born 1995-04-12"
+  const ageM = s.match(/^(?:age|how\s+old\s+is\s+someone\s+born(?:\s+on|\s+in)?)\s+(.+)$/);
+  if (ageM) {
+    const raw = ageM[1].trim();
+    let born: Date | null = null;
+    const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (iso) born = new Date(+iso[1], +iso[2] - 1, +iso[3]);
+    else {
+      const withYear = raw.match(/^([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/) || raw.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+),?\s+(\d{4})$/);
+      if (withYear) {
+        const monthName = /^[a-z]/.test(withYear[1]) ? withYear[1] : withYear[2];
+        const day = parseInt(/^[a-z]/.test(withYear[1]) ? withYear[2] : withYear[1], 10);
+        const mi = MONTHS.findIndex((x) => x.startsWith(monthName));
+        if (mi >= 0) born = new Date(+withYear[3], mi, day);
+      } else if (/^\d{4}$/.test(raw)) born = new Date(+raw, 0, 1);
+    }
+    if (born && born.getTime() < Date.now()) {
+      const now = new Date();
+      let years = now.getFullYear() - born.getFullYear();
+      const hadBirthday = now.getMonth() > born.getMonth() || (now.getMonth() === born.getMonth() && now.getDate() >= born.getDate());
+      if (!hadBirthday) years--;
+      const next = new Date(now.getFullYear() + (hadBirthday ? 1 : 0), born.getMonth(), born.getDate());
+      const daysToNext = Math.round((next.getTime() - now.getTime()) / 86400000);
+      const totalDays = Math.floor((now.getTime() - born.getTime()) / 86400000);
+      const bornStr = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long', day: 'numeric' }).format(born);
+      return [
+        {
+          id: 'date:age',
+          kind: 'date',
+          icon: 'calendar',
+          title: `${years} years old`,
+          subtitle: `born ${bornStr} · ${totalDays.toLocaleString()} days`,
+          copyText: `${years}`,
+          score: 1,
+          hero: {
+            type: 'date',
+            big: String(years),
+            unit: 'years old',
+            detail: `born ${bornStr} · ${totalDays.toLocaleString()} days lived · next birthday in ${daysToNext} days`,
+            progress: 1 - daysToNext / 365,
+          },
+        },
+      ];
+    }
+  }
+
   // days between A and B
   const betweenM = s.match(/^days?\s+between\s+(.+?)\s+and\s+(.+)$/);
   if (betweenM) {

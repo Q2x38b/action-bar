@@ -172,6 +172,94 @@ export function searchColor(raw: string): ActionResult[] {
   ];
 }
 
+/** Color tools: WCAG contrast, mixing, lighten/darken. */
+export function searchColorTools(raw: string): ActionResult[] {
+  const s = raw.toLowerCase().trim();
+
+  const contrast = s.match(/^contrast\s+(.+?)\s+(?:on|vs\.?|against|over)\s+(.+)$/);
+  if (contrast) {
+    const fg = parseColor(contrast[1]);
+    const bg = parseColor(contrast[2]);
+    if (fg && bg) {
+      const l1 = luminance(hexToRgb(fg.hex));
+      const l2 = luminance(hexToRgb(bg.hex));
+      const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      const r = ratio.toFixed(2);
+      return [
+        {
+          id: 'color:contrast',
+          kind: 'color',
+          icon: 'palette',
+          title: `${r} : 1`,
+          subtitle: `#${fg.hex} on #${bg.hex} · ${ratio >= 4.5 ? 'passes AA' : ratio >= 3 ? 'AA large only' : 'fails AA'}`,
+          copyText: `${r}:1`,
+          score: 1,
+          hero: {
+            type: 'text',
+            label: `contrast · #${fg.hex} on #${bg.hex}`,
+            output: `${r} : 1`,
+            meta: [
+              { label: 'AA TEXT', value: ratio >= 4.5 ? 'pass' : 'fail' },
+              { label: 'AA LARGE', value: ratio >= 3 ? 'pass' : 'fail' },
+              { label: 'AAA TEXT', value: ratio >= 7 ? 'pass' : 'fail' },
+            ],
+          },
+        },
+      ];
+    }
+  }
+
+  const mix = s.match(/^mix\s+(.+?)\s+(?:and|with|\+)\s+(.+?)(?:\s+(\d{1,2})%)?$/);
+  if (mix) {
+    const a = parseColor(mix[1]);
+    const b = parseColor(mix[2]);
+    if (a && b) {
+      const t = mix[3] ? +mix[3] / 100 : 0.5;
+      const ra = hexToRgb(a.hex);
+      const rb = hexToRgb(b.hex);
+      const hex = rgbToHex({ r: ra.r + (rb.r - ra.r) * t, g: ra.g + (rb.g - ra.g) * t, b: ra.b + (rb.b - ra.b) * t });
+      const hero = buildHero(hex);
+      return [
+        {
+          id: 'color:mix',
+          kind: 'color',
+          icon: 'palette',
+          title: hero.hex,
+          subtitle: `#${a.hex} + #${b.hex} at ${Math.round(t * 100)}%`,
+          copyText: hero.hex,
+          score: 1,
+          hero,
+        },
+      ];
+    }
+  }
+
+  const adj = s.match(/^(lighten|darken)\s+(.+?)\s+(?:by\s+)?(\d{1,2})%$/);
+  if (adj) {
+    const c = parseColor(adj[2]);
+    if (c) {
+      const { h, s: sat, l } = rgbToHsl(hexToRgb(c.hex));
+      const delta = (+adj[3] / 100) * (adj[1] === 'lighten' ? 1 : -1);
+      const hex = rgbToHex(hslToRgb(h, sat, Math.max(0, Math.min(1, l + delta))));
+      const hero = buildHero(hex);
+      return [
+        {
+          id: 'color:adjust',
+          kind: 'color',
+          icon: 'palette',
+          title: hero.hex,
+          subtitle: `#${c.hex} ${adj[1]}ed ${adj[3]}%`,
+          copyText: hero.hex,
+          score: 1,
+          hero,
+        },
+      ];
+    }
+  }
+
+  return [];
+}
+
 export function randomColorResult(): ActionResult {
   const hex = rgbToHex({
     r: Math.random() * 256,

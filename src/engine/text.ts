@@ -205,12 +205,23 @@ export function searchText(raw: string): ActionResult[] {
   return out;
 }
 
-/** SHA-256 via WebCrypto — async, so it's a separate provider. */
-export async function searchHash(raw: string): Promise<ActionResult[]> {
-  const m = raw.trim().match(/^(?:sha256|sha-256|hash)\s+(.+)$/i);
+/** QR code: rendered via the keyless qrserver image API, copy/open the image URL. */
+export function searchQr(raw: string): ActionResult[] {
+  const m = raw.trim().match(/^(?:qr|qr\s*code)\s+(?:for\s+)?(.+)$/i);
   if (!m) return [];
-  const data = new TextEncoder().encode(m[1]);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  return [textResult('sha256', 'SHA-256', hex, raw)];
+  const text = m[1];
+  const imageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=480x480&margin=12&data=${encodeURIComponent(text)}`;
+  return [
+    {
+      id: 'qr:gen',
+      kind: 'qr',
+      icon: 'qr',
+      title: `QR code for “${text.length > 50 ? text.slice(0, 50) + '…' : text}”`,
+      subtitle: '↵ copies image link · ⌘↵ opens',
+      copyText: imageUrl,
+      url: imageUrl,
+      score: 1,
+      hero: { type: 'qr', imageUrl, text },
+    },
+  ];
 }

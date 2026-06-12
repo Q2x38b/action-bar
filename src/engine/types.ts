@@ -16,7 +16,12 @@ export type ResultKind =
   | 'currency'
   | 'command'
   | 'link'
-  | 'history';
+  | 'history'
+  | 'timer'
+  | 'qr'
+  | 'cheat';
+
+export type PageId = 'search' | 'settings' | 'calc' | 'scan';
 
 export interface MathHero {
   type: 'math';
@@ -100,6 +105,12 @@ export interface TextHero {
   meta?: { label: string; value: string }[];
 }
 
+export interface QrHero {
+  type: 'qr';
+  imageUrl: string;
+  text: string;
+}
+
 export type HeroData =
   | MathHero
   | ConvertHero
@@ -109,7 +120,8 @@ export type HeroData =
   | WeatherHero
   | CurrencyHero
   | DefineHero
-  | TextHero;
+  | TextHero
+  | QrHero;
 
 export interface ActionResult {
   id: string;
@@ -121,6 +133,15 @@ export interface ActionResult {
   copyText: string;
   /** Opened with ⌘↵ when present. */
   url?: string;
+  /** Search-engine results: Enter redirects instead of copying. */
+  openOnEnter?: boolean;
+  /** Enter opens this in-palette page instead of copying. */
+  page?: Exclude<PageId, 'search'>;
+  /** Enter starts a countdown timer of this many ms. */
+  timerMs?: number;
+  timerLabel?: string;
+  /** Enter starts the stopwatch. */
+  stopwatch?: boolean;
   hero?: HeroData;
   score: number;
 }

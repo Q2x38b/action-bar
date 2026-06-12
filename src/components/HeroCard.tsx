@@ -18,8 +18,8 @@ const enter = keyframes`
 `;
 
 const Card = styled.div`
-  margin: 10px 10px 4px;
-  padding: 18px 20px;
+  margin: 8px 8px 2px;
+  padding: 16px 18px;
   background: ${tokens.surfaceSunken};
   border: 1px solid ${tokens.border};
   border-radius: ${tokens.radiusCard};
@@ -50,12 +50,12 @@ const InversePill = styled.div`
   display: inline-block;
   background: ${tokens.pillInverse};
   color: ${tokens.pillInverseText};
-  font-size: clamp(24px, 6.5vw, 34px);
+  font-size: clamp(22px, 6vw, 30px);
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1;
-  padding: 12px 18px;
-  border-radius: 14px;
+  padding: 10px 16px;
+  border-radius: 12px;
   max-width: 100%;
   overflow-wrap: anywhere;
 `;
@@ -149,8 +149,8 @@ const Swatch = styled.div<{ bg: string; fg: string }>`
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 96px;
-  height: 64px;
+  width: 84px;
+  height: 56px;
   border-radius: 12px;
   background: ${(p) => p.bg};
   color: ${(p) => p.fg};
@@ -225,7 +225,7 @@ export function HeroCard({ hero }: { hero: HeroData }) {
     case 'color':
       return (
         <Card>
-          <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
             <Swatch bg={hero.hex} fg={hero.textOn}>
               {hero.hex}
             </Swatch>
@@ -367,6 +367,18 @@ export function HeroCard({ hero }: { hero: HeroData }) {
               ))}
             </MetaRow>
           )}
+        </Card>
+      );
+
+    case 'qr':
+      return (
+        <Card>
+          <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ background: '#fff', borderRadius: 12, padding: 8, lineHeight: 0 }}>
+              <img src={hero.imageUrl} alt="QR code" width={132} height={132} style={{ display: 'block' }} />
+            </div>
+            <Detail style={{ marginTop: 0, flex: 1, minWidth: 140, overflowWrap: 'anywhere' }}>{hero.text}</Detail>
+          </div>
         </Card>
       );
   }

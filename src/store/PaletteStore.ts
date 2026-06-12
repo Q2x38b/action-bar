@@ -1,8 +1,11 @@
 import { makeAutoObservable, runInAction } from 'mobx';
 import { wrap, type Remote } from 'comlink';
-import type { ActionResult, HistoryItem } from '../engine/types';
+import type { ActionResult, HistoryItem, PageId } from '../engine/types';
 import type { SearchWorkerApi } from '../worker/search.worker';
 import { searchAsync } from '../providers/async';
+import { searchEngineIntents, fallbackEngines } from '../engine/engines';
+import { settingsStore } from './SettingsStore';
+import { timerStore } from './TimerStore';
 import { haptics } from '../utils/haptics';
 
 const HISTORY_KEY = 'action-bar:history';
@@ -12,6 +15,8 @@ export class PaletteStore {
   query = '';
   results: ActionResult[] = [];
   selectedIndex = 0;
+  /** Raycast-style in-palette page; 'search' is the main view. */
+  page: PageId = 'search';
   /** id of the row that was just copied, for the success flash */
   copiedId: string | null = null;
   toast: string | null = null;
@@ -19,6 +24,8 @@ export class PaletteStore {
   history: HistoryItem[] = [];
 
   private worker: Remote<SearchWorkerApi>;
+  /** sync engine-intent + fallback results for the current query */
+  private engineExtras: ActionResult[] = [];
   private generation = 0;
   private abortController: AbortController | null = null;
   private asyncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -62,6 +69,9 @@ export class PaletteStore {
       wiki: 'Wikipedia',
       currency: 'Currency',
       command: 'Command',
+      timer: 'Timer',
+      qr: 'QR',
+      cheat: 'Cheatsheet',
     };
     for (const r of this.results) {
       const label = labels[r.kind];
@@ -86,14 +96,21 @@ export class PaletteStore {
 
     if (!q.trim()) {
       this.results = [];
+      this.engineExtras = [];
       return;
     }
+
+    // engine intents + web fallbacks are synchronous and settings-aware
+    this.engineExtras = [...searchEngineIntents(q), ...fallbackEngines(q, settingsStore.engine)];
+    this.results = this.engineExtras;
 
     // local results: instant, off-thread
     void this.worker.search(q).then((results) => {
       runInAction(() => {
         if (gen !== this.generation) return;
-        this.results = results;
+        this.results = [...results, ...this.engineExtras.filter((e) => !results.some((r) => r.id === e.id))]
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 14);
         this.selectedIndex = 0;
       });
     });
@@ -140,9 +157,43 @@ export class PaletteStore {
     if (i >= 0 && i < this.results.length) this.selectedIndex = i;
   }
 
+  openPage(page: PageId) {
+    this.page = page;
+    haptics.tap();
+  }
+
+  back() {
+    this.page = 'search';
+  }
+
+  /** Enter: open page / start timer / redirect search / copy — in that order. */
   async copySelected(): Promise<void> {
     const r = this.selected;
     if (!r) return;
+    if (r.page) {
+      this.clear();
+      this.openPage(r.page);
+      return;
+    }
+    if (r.timerMs) {
+      timerStore.startTimer(r.timerMs, r.timerLabel ?? 'timer');
+      this.showToast('Timer started');
+      haptics.tap();
+      this.clear();
+      return;
+    }
+    if (r.stopwatch) {
+      timerStore.startStopwatch();
+      this.showToast('Stopwatch running');
+      haptics.tap();
+      this.clear();
+      return;
+    }
+    if (r.openOnEnter && r.url) {
+      haptics.tap();
+      window.open(r.url, '_blank', 'noopener');
+      return;
+    }
     try {
       await navigator.clipboard.writeText(r.copyText);
     } catch {

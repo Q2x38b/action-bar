@@ -168,6 +168,43 @@ const CRYPTO: Record<string, string> = {
 };
 const SYMBOL_TO_CODE: Record<string, string> = { $: 'usd', '€': 'eur', '£': 'gbp', '¥': 'jpy', '₹': 'inr' };
 
+/** Currency names → codes, so "678 eur in swiss frank" works. Longest first. */
+const CURRENCY_NAMES: [string, string][] = ([
+  ['swiss francs', 'chf'], ['swiss franc', 'chf'], ['swiss frank', 'chf'], ['francs', 'chf'], ['franc', 'chf'],
+  ['us dollars', 'usd'], ['us dollar', 'usd'], ['american dollars', 'usd'], ['dollars', 'usd'], ['dollar', 'usd'], ['bucks', 'usd'],
+  ['canadian dollars', 'cad'], ['canadian dollar', 'cad'], ['loonies', 'cad'],
+  ['australian dollars', 'aud'], ['australian dollar', 'aud'], ['aussie dollars', 'aud'],
+  ['new zealand dollars', 'nzd'], ['kiwi dollars', 'nzd'],
+  ['hong kong dollars', 'hkd'], ['singapore dollars', 'sgd'],
+  ['british pounds', 'gbp'], ['pounds sterling', 'gbp'], ['pound sterling', 'gbp'], ['sterling', 'gbp'], ['pounds', 'gbp'], ['pound', 'gbp'], ['quid', 'gbp'],
+  ['euros', 'eur'], ['euro', 'eur'],
+  ['japanese yen', 'jpy'], ['yen', 'jpy'],
+  ['chinese yuan', 'cny'], ['renminbi', 'cny'], ['yuan', 'cny'], ['rmb', 'cny'],
+  ['indian rupees', 'inr'], ['rupees', 'inr'], ['rupee', 'inr'],
+  ['south korean won', 'krw'], ['korean won', 'krw'], ['won', 'krw'],
+  ['swedish krona', 'sek'], ['kronor', 'sek'], ['krona', 'sek'],
+  ['norwegian krone', 'nok'], ['danish krone', 'dkk'], ['krone', 'nok'],
+  ['polish zloty', 'pln'], ['zloty', 'pln'],
+  ['czech koruna', 'czk'], ['koruna', 'czk'],
+  ['hungarian forint', 'huf'], ['forint', 'huf'],
+  ['turkish lira', 'try'], ['lira', 'try'],
+  ['israeli shekel', 'ils'], ['shekels', 'ils'], ['shekel', 'ils'],
+  ['mexican pesos', 'mxn'], ['mexican peso', 'mxn'], ['philippine pesos', 'php'], ['philippine peso', 'php'], ['pesos', 'mxn'], ['peso', 'mxn'],
+  ['brazilian real', 'brl'], ['reais', 'brl'], ['real', 'brl'],
+  ['south african rand', 'zar'], ['rand', 'zar'],
+  ['thai baht', 'thb'], ['baht', 'thb'],
+  ['malaysian ringgit', 'myr'], ['ringgit', 'myr'],
+  ['indonesian rupiah', 'idr'], ['rupiah', 'idr'],
+  ['bitcoin', 'btc'], ['ethereum', 'eth'], ['solana', 'sol'], ['dogecoin', 'doge'],
+] as [string, string][]).sort((a, b) => b[0].length - a[0].length);
+
+function normalizeCurrencyNames(s: string): string {
+  for (const [name, code] of CURRENCY_NAMES) {
+    s = s.replace(new RegExp(`\\b${name}\\b`, 'g'), code);
+  }
+  return s;
+}
+
 function fmtMoney(n: number): string {
   if (n >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
   if (n >= 1) return n.toLocaleString('en-US', { maximumFractionDigits: 4 });
@@ -177,6 +214,7 @@ function fmtMoney(n: number): string {
 async function currencyProvider(raw: string, signal: AbortSignal): Promise<ActionResult[]> {
   let s = raw.toLowerCase().trim();
   s = s.replace(/^(convert|how\s+much\s+is)\s+/, '');
+  s = normalizeCurrencyNames(s);
   for (const [sym, code] of Object.entries(SYMBOL_TO_CODE)) {
     s = s.replace(new RegExp(`\\${sym}\\s*(\\d)`), `$1`).replace(new RegExp(`\\${sym}`), ` ${code} `);
     if (raw.includes(sym)) s = s.replace(/^(\d[\d,.]*)\s/, `$1 ${code} `);
@@ -328,7 +366,174 @@ async function ipProvider(raw: string, signal: AbortSignal): Promise<ActionResul
   ];
 }
 
-const PROVIDERS = [weatherProvider, newsProvider, currencyProvider, defineProvider, wikiProvider, ipProvider];
+/* ---------- public holidays (Nager.Date, keyless) ---------- */
+
+const COUNTRY_CODES: Record<string, string> = {
+  usa: 'US', us: 'US', 'united states': 'US', america: 'US',
+  uk: 'GB', 'united kingdom': 'GB', britain: 'GB', england: 'GB',
+  germany: 'DE', france: 'FR', spain: 'ES', italy: 'IT', portugal: 'PT', netherlands: 'NL',
+  belgium: 'BE', austria: 'AT', switzerland: 'CH', ireland: 'IE', poland: 'PL', sweden: 'SE',
+  norway: 'NO', denmark: 'DK', finland: 'FI', greece: 'GR', 'czech republic': 'CZ', czechia: 'CZ',
+  canada: 'CA', mexico: 'MX', brazil: 'BR', argentina: 'AR', chile: 'CL', colombia: 'CO',
+  japan: 'JP', 'south korea': 'KR', korea: 'KR', china: 'CN', india: 'IN', australia: 'AU',
+  'new zealand': 'NZ', 'south africa': 'ZA', turkey: 'TR', ukraine: 'UA', russia: 'RU',
+};
+
+async function holidaysProvider(raw: string, signal: AbortSignal): Promise<ActionResult[]> {
+  const m = raw.toLowerCase().trim().match(/^(?:public\s+)?holidays?\s+(?:in\s+|for\s+)?([a-z ]+?)(?:\s+(\d{4}))?$/);
+  if (!m) return [];
+  const code = COUNTRY_CODES[m[1].trim()];
+  if (!code) return [];
+  const year = m[2] ? +m[2] : new Date().getFullYear();
+  const data = await getJson(`https://date.nager.at/api/v3/PublicHolidays/${year}/${code}`, signal);
+  if (!Array.isArray(data)) return [];
+  const today = new Date().toISOString().slice(0, 10);
+  const upcoming = (m[2] ? data : data.filter((h: any) => h.date >= today)).slice(0, 6);
+  return upcoming.map((h: any, i: number) => ({
+    id: `holiday:${h.date}:${h.name}`,
+    kind: 'date' as const,
+    icon: 'calendar',
+    title: h.name,
+    subtitle: `${new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'long', day: 'numeric' }).format(new Date(h.date + 'T12:00:00'))} · ${code} ${year}`,
+    copyText: `${h.name} — ${h.date}`,
+    score: 0.95 - i * 0.01,
+  }));
+}
+
+/* ---------- zip / postal lookup (zippopotam.us, keyless) ---------- */
+
+async function zipProvider(raw: string, signal: AbortSignal): Promise<ActionResult[]> {
+  const m = raw.toLowerCase().trim().match(/^(?:zip|zipcode|postal\s*code|postcode)\s+(\w[\w -]*?)(?:\s+(us|de|fr|es|it|gb|ca|au|nl|ch|at|pt|pl|se|no|dk|jp|mx|br|in))?$/);
+  if (!m) return [];
+  const country = m[2] ?? 'us';
+  const data = await getJson(`https://api.zippopotam.us/${country}/${encodeURIComponent(m[1].trim())}`, signal);
+  const place = data?.places?.[0];
+  if (!place) return [];
+  const where = `${place['place name']}, ${place['state abbreviation'] || place.state || ''}`.replace(/, $/, '');
+  return [
+    {
+      id: `zip:${m[1]}`,
+      kind: 'text',
+      icon: 'globe',
+      title: where,
+      subtitle: `${data['post code']} · ${data.country} · ${place.latitude}, ${place.longitude}`,
+      copyText: where,
+      score: 0.97,
+      hero: {
+        type: 'text',
+        label: `${data['post code']} · ${data.country}`,
+        output: where,
+        meta: [
+          { label: 'LAT', value: place.latitude },
+          { label: 'LON', value: place.longitude },
+        ],
+      },
+    },
+  ];
+}
+
+/* ---------- translation (MyMemory, keyless) ---------- */
+
+const LANGS: Record<string, string> = {
+  english: 'en', spanish: 'es', french: 'fr', german: 'de', italian: 'it', portuguese: 'pt',
+  dutch: 'nl', polish: 'pl', swedish: 'sv', norwegian: 'no', danish: 'da', finnish: 'fi',
+  russian: 'ru', ukrainian: 'uk', turkish: 'tr', greek: 'el', czech: 'cs', romanian: 'ro',
+  hungarian: 'hu', japanese: 'ja', korean: 'ko', chinese: 'zh', arabic: 'ar', hebrew: 'he',
+  hindi: 'hi', thai: 'th', vietnamese: 'vi', indonesian: 'id',
+};
+
+async function translateProvider(raw: string, signal: AbortSignal): Promise<ActionResult[]> {
+  const m = raw.trim().match(/^translate\s+(.+?)(?:\s+from\s+([a-z]+))?\s+(?:to|into|in)\s+([a-z]+)$/i);
+  if (!m) return [];
+  const to = LANGS[m[3].toLowerCase()];
+  if (!to) return [];
+  const from = m[2] ? LANGS[m[2].toLowerCase()] : 'en';
+  if (!from) return [];
+  const data = await getJson(
+    `https://api.mymemory.translated.net/get?q=${encodeURIComponent(m[1])}&langpair=${from}|${to}`,
+    signal,
+  );
+  const text = data?.responseData?.translatedText;
+  if (!text) return [];
+  return [
+    {
+      id: `translate:${to}`,
+      kind: 'define',
+      icon: 'language',
+      title: text,
+      subtitle: `${m[2] ?? 'english'} → ${m[3].toLowerCase()}`,
+      copyText: text,
+      score: 0.98,
+      hero: { type: 'text', label: `${m[2] ?? 'english'} → ${m[3].toLowerCase()}`, output: text },
+    },
+  ];
+}
+
+/* ---------- DNS (dns.google, keyless) ---------- */
+
+async function dnsProvider(raw: string, signal: AbortSignal): Promise<ActionResult[]> {
+  const m = raw.toLowerCase().trim().match(/^dns\s+([a-z0-9.-]+\.[a-z]{2,})(?:\s+(a|aaaa|mx|txt|cname|ns))?$/);
+  if (!m) return [];
+  const type = (m[2] ?? 'a').toUpperCase();
+  const data = await getJson(`https://dns.google/resolve?name=${m[1]}&type=${type}`, signal);
+  const answers: any[] = data?.Answer ?? [];
+  if (!answers.length) return [];
+  return answers.slice(0, 5).map((a, i) => ({
+    id: `dns:${m[1]}:${type}:${i}`,
+    kind: 'text' as const,
+    icon: 'globe',
+    title: a.data,
+    subtitle: `${m[1]} · ${type} record · TTL ${a.TTL}s`,
+    copyText: a.data,
+    score: 0.96 - i * 0.01,
+  }));
+}
+
+/* ---------- synonyms / antonyms / rhymes (Datamuse, keyless) ---------- */
+
+async function datamuseProvider(raw: string, signal: AbortSignal): Promise<ActionResult[]> {
+  const s = raw.toLowerCase().trim();
+  const syn = s.match(/^synonyms?\s+(?:of\s+|for\s+)?([a-z-]+)$/);
+  const ant = s.match(/^antonyms?\s+(?:of\s+|for\s+)?([a-z-]+)$/);
+  const rhy = s.match(/^rhymes?\s+(?:with\s+|for\s+)?([a-z-]+)$/);
+  const hit = syn ?? ant ?? rhy;
+  if (!hit) return [];
+  const rel = syn ? 'rel_syn' : ant ? 'rel_ant' : 'rel_rhy';
+  const label = syn ? 'synonyms' : ant ? 'antonyms' : 'rhymes';
+  const data = await getJson(`https://api.datamuse.com/words?${rel}=${encodeURIComponent(hit[1])}&max=12`, signal);
+  const words: string[] = (data ?? []).map((w: any) => w.word);
+  if (!words.length) return [];
+  return [
+    {
+      id: `datamuse:${label}:${hit[1]}`,
+      kind: 'define',
+      icon: 'book',
+      title: words.slice(0, 6).join(', '),
+      subtitle: `${label} of “${hit[1]}”`,
+      copyText: words.join(', '),
+      score: 0.97,
+      hero: {
+        type: 'text',
+        label: `${label} of “${hit[1]}”`,
+        output: words.join('  ·  '),
+      },
+    },
+  ];
+}
+
+const PROVIDERS = [
+  weatherProvider,
+  newsProvider,
+  currencyProvider,
+  defineProvider,
+  wikiProvider,
+  ipProvider,
+  holidaysProvider,
+  zipProvider,
+  translateProvider,
+  dnsProvider,
+  datamuseProvider,
+];
 
 /**
  * Run every provider in parallel; stream batches back as they settle so the

@@ -19,7 +19,47 @@ interface Command {
   run: () => ActionResult;
 }
 
+function pageCommand(id: string, page: 'settings' | 'calc' | 'scan', title: string, subtitle: string, icon: string, keywords: string[]): Command {
+  return {
+    id: `cmd:${id}`,
+    title,
+    subtitle,
+    icon,
+    keywords,
+    run: () => ({
+      id: `cmd:${id}`,
+      kind: 'command',
+      icon,
+      title,
+      subtitle: `${subtitle} · ↵ to open`,
+      copyText: title,
+      page,
+      score: 1,
+    }),
+  };
+}
+
 const COMMANDS: Command[] = [
+  pageCommand('settings', 'settings', 'Settings', 'default search engine & preferences', 'gear', ['settings', 'preferences', 'options', 'config', 'configure', 'default search engine', 'engine']),
+  pageCommand('calc', 'calc', 'Calculator', 'tape calculator with running history', 'calculator', ['calculator', 'calc', 'tape', 'scratchpad', 'compute']),
+  pageCommand('scan', 'scan', 'Scan Image (OCR)', 'extract & solve text from an image', 'camera', ['ocr', 'scan', 'image', 'photo', 'picture', 'extract text', 'read image', 'solve image']),
+  {
+    id: 'cmd:stopwatch',
+    title: 'Stopwatch',
+    subtitle: 'start a stopwatch with laps',
+    icon: 'clock',
+    keywords: ['stopwatch', 'lap', 'elapsed', 'chrono'],
+    run: () => ({
+      id: 'cmd:stopwatch',
+      kind: 'timer',
+      icon: 'clock',
+      title: 'Start stopwatch',
+      subtitle: '↵ to start · laps supported',
+      copyText: 'stopwatch',
+      stopwatch: true,
+      score: 1,
+    }),
+  },
   {
     id: 'cmd:uuid',
     title: 'Generate UUID',
@@ -102,43 +142,4 @@ export function searchCommands(raw: string): ActionResult[] {
     }
   }
   return out;
-}
-
-/** Always-available web fallbacks pinned to the bottom of the list. */
-export function fallbackLinks(raw: string): ActionResult[] {
-  const q = raw.trim();
-  if (!q) return [];
-  const enc = encodeURIComponent(q);
-  return [
-    {
-      id: 'link:google',
-      kind: 'link',
-      icon: 'globe',
-      title: `Search Google for “${q}”`,
-      subtitle: 'open in browser',
-      copyText: `https://www.google.com/search?q=${enc}`,
-      url: `https://www.google.com/search?q=${enc}`,
-      score: 0.05,
-    },
-    {
-      id: 'link:wiki',
-      kind: 'link',
-      icon: 'book',
-      title: `Wikipedia: “${q}”`,
-      subtitle: 'open in browser',
-      copyText: `https://en.wikipedia.org/wiki/Special:Search?search=${enc}`,
-      url: `https://en.wikipedia.org/wiki/Special:Search?search=${enc}`,
-      score: 0.04,
-    },
-    {
-      id: 'link:ddg',
-      kind: 'link',
-      icon: 'globe',
-      title: `DuckDuckGo: “${q}”`,
-      subtitle: 'open in browser',
-      copyText: `https://duckduckgo.com/?q=${enc}`,
-      url: `https://duckduckgo.com/?q=${enc}`,
-      score: 0.03,
-    },
-  ];
 }

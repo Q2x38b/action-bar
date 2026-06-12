@@ -17,6 +17,11 @@ export function GlobalStyles() {
           height: 100%;
         }
 
+        html,
+        body {
+          overscroll-behavior: none;
+        }
+
         body {
           margin: 0;
           background: ${tokens.bg};

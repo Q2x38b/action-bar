@@ -156,6 +156,64 @@ const paths: Record<string, ReactNode> = {
       <path d="m6 6 12 12M18 6 6 18" />
     </>
   ),
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M12 2.8 13.5 5h-3L12 2.8ZM12 21.2 10.5 19h3L12 21.2ZM21.2 12 19 13.5v-3l2.2 1.5ZM2.8 12 5 10.5v3L2.8 12ZM18.5 5.5 18 8.1l-2.1-2.1 2.6-.5ZM5.5 18.5 6 15.9 8.1 18l-2.6.5ZM18.5 18.5 15.9 18l2.1-2.1.5 2.6ZM5.5 5.5 8.1 6 6 8.1l-.5-2.6Z" />
+    </>
+  ),
+  mic: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
+    </>
+  ),
+  camera: (
+    <>
+      <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-8Z" />
+      <circle cx="12" cy="12.5" r="3.5" />
+    </>
+  ),
+  chevronLeft: (
+    <>
+      <path d="m14.5 5.5-6.5 6.5 6.5 6.5" />
+    </>
+  ),
+  qr: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+      <path d="M13.5 13.5h3v3h-3zM17.5 17.5h3v3h-3z" />
+    </>
+  ),
+  language: (
+    <>
+      <path d="M3.5 6h9M8 3.5V6M5 6c.6 3.4 2.7 6.4 6 8M11 6c-.6 3.4-2.7 6.4-6 8" />
+      <path d="m12.5 20.5 4-9.5 4 9.5M13.8 17.5h5.4" />
+    </>
+  ),
+  terminal: (
+    <>
+      <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+      <path d="m7 9.5 3 2.7-3 2.8M12.5 15.5H17" />
+    </>
+  ),
+  play: (
+    <>
+      <path d="M8 5.5v13l10-6.5L8 5.5Z" />
+    </>
+  ),
+  stop: (
+    <>
+      <rect x="6.5" y="6.5" width="11" height="11" rx="2" />
+    </>
+  ),
+  flag: (
+    <>
+      <path d="M5 21V4M5 4.5c4-2 6 1.5 10 0v8c-4 2-6-1.5-10 0" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 16 }: { name: string; size?: number }) {

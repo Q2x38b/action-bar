@@ -2,6 +2,7 @@ import styled from '@emotion/styled';
 import { tokens } from './theme/tokens.stylex';
 import { GlobalStyles } from './theme/GlobalStyles';
 import { Palette } from './components/Palette';
+import { Timers } from './components/Timers';
 import { Toast } from './components/Toast';
 import { Icon } from './components/icons';
 
@@ -36,11 +37,16 @@ const Brand = styled.div`
   }
 `;
 
-const Tagline = styled.p`
-  margin: 26px 0 0;
+const Footer = styled.footer`
+  position: fixed;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  text-align: center;
   font-size: 12px;
   color: ${tokens.textTertiary};
   user-select: none;
+  pointer-events: none;
 `;
 
 export default function App() {
@@ -52,9 +58,10 @@ export default function App() {
           <Icon name="sparkle" size={15} />
           Action Bar
         </Brand>
+        <Timers />
         <Palette />
-        <Tagline>100% client-side · no backend, no accounts, no API keys</Tagline>
       </Stage>
+      <Footer>100% client-side · no backend, no accounts, no API keys</Footer>
       <Toast />
     </>
   );
